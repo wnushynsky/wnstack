@@ -44,7 +44,7 @@ Each step stops at a gate for you. State lives in the spec's front matter, so an
 | After `git commit` | Free (regex) | If the commit touches the security surface (auth, sessions, SQL, uploads, dependencies, CI, infra and so on), Claude is asked to run `sec-check` on it. |
 | `sec-check` | 0 to 2 kinds of agent | Gate first. No agents if nothing is security-relevant. |
 
-Settings: `WNSTACK_SEC=off` silences both hooks, and `WNSTACK_SEC_COMMIT=off` silences only the commit nudge. A line containing `wnstack:ignore` is skipped. For full-repository audits, use the official `claude-security` plugin.
+Settings: `WNSTACK_SEC=off` silences both hooks, and `WNSTACK_SEC_COMMIT=off` silences only the commit nudge. A line containing `wnstack:ignore` is skipped. The commit nudge works with command-rewriting hooks such as rtk. For full-repository audits, use the official `claude-security` plugin.
 
 ## Development
 

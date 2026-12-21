@@ -85,6 +85,15 @@ class Surface(unittest.TestCase):
         self.assertIsNone(precheck.surface_reason("docs/auth.md"))
 
 
+class Hooks(unittest.TestCase):
+    def test_commit_hook_not_gated_on_command_prefix(self):
+        # An "if": "Bash(git *)" gate misses commands rewritten by hooks like rtk ("rtk git commit").
+        with open(os.path.join(HERE, "..", "hooks", "hooks.json")) as f:
+            entries = json.load(f)["hooks"]["PostToolUse"]
+        hook = next(h for e in entries for h in e["hooks"] if "hook-commit" in h["command"])
+        self.assertNotIn("if", hook)
+
+
 class GitRepo(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -195,10 +204,13 @@ class GitRepo(unittest.TestCase):
         self.write("src/auth/guard.ts", "export const ok = true\n")
         self.git("add", "-A")
         self.git("commit", "-qm", "auth")
-        payload = json.dumps({"cwd": self.root, "tool_input": {"command": "git commit -m auth"}})
-        ctx = json.loads(run(["hook-commit"], self.root, payload).stdout)["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("sec-check", ctx)
-        self.assertIn("src/auth/guard.ts", ctx)
+        # Rewriting hooks such as rtk turn "git commit" into "rtk git commit".
+        for cmd in ("git commit -m auth", "rtk git commit -m auth"):
+            with self.subTest(cmd):
+                payload = json.dumps({"cwd": self.root, "tool_input": {"command": cmd}})
+                ctx = json.loads(run(["hook-commit"], self.root, payload).stdout)["hookSpecificOutput"]["additionalContext"]
+                self.assertIn("sec-check", ctx)
+                self.assertIn("src/auth/guard.ts", ctx)
 
     def test_hook_commit_quiet_for_docs(self):
         self.write("docs/guide.md", "words\n")
