@@ -1,7 +1,7 @@
 ---
 name: sec-check
 description: "Lightweight security check of your changes. A free regex pre-pass on the diff, then one fresh-context scout and one skeptic per candidate. Use after changing code that handles input, auth, SQL, shell, file paths, crypto, secrets, dependencies, CI or infra; before committing such changes; on a 'wnstack sec' hook note; or when asked to security-check or scan your changes."
-argument-hint: "[worktree | staged | branch | commit <sha> | range <a..b>] [quick]"
+argument-hint: "[worktree | staged | branch | commit <sha> | range <a..b> | since <rev>] [quick]"
 ---
 
 # sec-check
@@ -21,6 +21,7 @@ The scope is one of:
 - `branch`: everything since the merge base with the default branch
 - `commit <sha>`
 - `range <a..b>`
+- `since <rev>`: everything since a rev, committed or not, plus untracked files
 
 The script prints the diff command, the changed files, the security surface those files touch, and regex hits on added lines.
 

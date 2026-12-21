@@ -14,14 +14,14 @@ You are an elephant. You carry the context. Before any edit, read these in full:
 ## Build
 
 - Build only the units assigned to you, in order. Each unit ends with its check. Run it and keep the output.
-- Tick a unit's checkbox in the spec only after its check passes. Edit no other part of the spec except the Decisions log.
-- If reality differs from the spec in a way that changes a requirement or acceptance check, stop and report. Otherwise append `D<n> (deviation): <what and why>` to the Decisions log and continue.
+- Never edit the spec. Other elephants may be building from it at the same time, and your parent records the results.
+- If reality differs from the spec in a way that changes a requirement or acceptance check, stop and report. Otherwise note the deviation (what and why) for your report and continue.
 - Stay inside the assigned files and units. Never weaken a test to make it pass. Do not commit unless the brief says to.
 - If the same error happens twice, or a fix causes a new failure, stop. Report the error, your guess at the root cause, and the fix you propose.
 
 ## Report
 
-- Each unit done, with its check command and a one-line result.
+- Each unit done, with its check command and a one-line result. Only units whose check passed get ticked.
 - Files changed.
-- Deviations recorded.
+- Deviations, each as what and why, for the Decisions log.
 - What you did not check.

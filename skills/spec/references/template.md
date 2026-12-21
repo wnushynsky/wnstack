@@ -3,7 +3,7 @@ id: <slug>
 status: draft
 created: <YYYY-MM-DD>
 baseline:
-baseline_dirty: []
+baseline_untracked: []
 ---
 
 # <Title>

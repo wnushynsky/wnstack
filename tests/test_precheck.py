@@ -60,6 +60,16 @@ class ScanLines(unittest.TestCase):
     def test_ignore_marker(self):
         self.assertEqual(precheck.scan_lines("a.py", [(1, "eval(x)  # wnstack:ignore trusted constant")]), [])
 
+    def test_secret_masked_in_sink_snippet_too(self):
+        hits = precheck.scan_lines("x.sh", [(1, f'curl -k -H "Authorization: token {GH}" -H "X: {AWS}" https://x')])
+        self.assertEqual(rules(hits), {"aws-access-key", "tls-verify-off"})
+        for h in hits:
+            self.assertNotIn(GH, h["snippet"])
+            self.assertNotIn(AWS, h["snippet"])
+
+    def test_notebook_gets_python_rules(self):
+        self.assertIn("py-os-system", rules(precheck.scan_lines("nb.ipynb", [(1, '    "os.system(c)\\n",')])))
+
     def test_extension_scoping(self):
         self.assertEqual(precheck.scan_lines("notes.go", [(1, "eval(x)")]), [])
         self.assertIn("py-eval-exec", rules(precheck.scan_lines("a.py", [(1, "eval(x)")])))
@@ -120,6 +130,39 @@ class GitRepo(unittest.TestCase):
         out = run(["diff", "commit", "HEAD"], self.root).stdout
         self.assertIn("api/db.py:1 [sql-injection]", out)
 
+    def test_ignore_file_marker_read_from_file_head(self):
+        self.write("tool.py", "# wnstack:ignore-file\n" + "x = 1\n" * 60)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "tool")
+        self.write("tool.py", "# wnstack:ignore-file\n" + "x = 1\n" * 60 + "eval(x)\n")
+        self.git("commit", "-qam", "more")
+        self.assertIn("hits: none", run(["diff", "commit", "HEAD"], self.root).stdout)
+
+    def test_diff_merge_commit_scanned(self):
+        self.git("checkout", "-qb", "side")
+        self.write("a.py", "x = 1\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "side")
+        self.git("checkout", "-q", "-")
+        self.write("b.py", "y = 2\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "main")
+        self.git("merge", "-q", "--no-commit", "side")
+        self.write("b.py", "y = 2\neval(z)\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "merge")
+        self.assertIn("b.py:2 [code-injection]", run(["diff", "commit", "HEAD"], self.root).stdout)
+
+    def test_diff_since_includes_commits_and_untracked(self):
+        base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.root, capture_output=True, text=True).stdout.strip()
+        self.write("c.py", "eval(a)\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "c")
+        self.write("new/upload.py", "os.system(cmd)\n")
+        out = run(["diff", "since", base], self.root).stdout
+        self.assertIn("c.py:1 [code-injection]", out)
+        self.assertIn("new/upload.py:1 [command-injection]", out)
+
     def test_hook_edit_write(self):
         path = self.write("app/x.py", "data = pickle.loads(blob)\n")
         payload = {"tool_name": "Write", "cwd": self.root,
@@ -164,9 +207,23 @@ class GitRepo(unittest.TestCase):
         payload = json.dumps({"cwd": self.root, "tool_input": {"command": "git commit -m docs"}})
         self.assertEqual(run(["hook-commit"], self.root, payload).stdout, "")
 
+    def test_hook_commit_follows_dash_c(self):
+        self.write("src/auth/guard.ts", "export const ok = true\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "auth")
+        with tempfile.TemporaryDirectory() as elsewhere:
+            cmd = f'git -c commit.gpgsign=false -C "{self.root}" commit -m "fix commit bug"'
+            payload = json.dumps({"cwd": elsewhere, "tool_input": {"command": cmd}})
+            out = run(["hook-commit"], elsewhere, payload).stdout
+        self.assertIn("src/auth/guard.ts", json.loads(out)["hookSpecificOutput"]["additionalContext"])
+
     def test_hook_commit_ignores_other_commands(self):
-        payload = json.dumps({"cwd": self.root, "tool_input": {"command": "git status"}})
-        self.assertEqual(run(["hook-commit"], self.root, payload).stdout, "")
+        self.write("src/auth/guard.ts", "export const ok = true\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "auth")
+        for cmd in ("git status", "git merge --no-commit side", "git log --grep commit", "git checkout -b fix/commit"):
+            payload = json.dumps({"cwd": self.root, "tool_input": {"command": cmd}})
+            self.assertEqual(run(["hook-commit"], self.root, payload).stdout, "", cmd)
 
 
 if __name__ == "__main__":

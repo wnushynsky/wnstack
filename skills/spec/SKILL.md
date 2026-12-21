@@ -26,7 +26,7 @@ To find the spec, use the path given. Otherwise use the only spec whose status i
 | --- | --- | --- |
 | `new <task>` | any | `review`, `review quick`, `exec` |
 | `review [quick]` | draft, reviewed | `exec` |
-| `exec [handoff]` | reviewed, or draft if the user chooses it at the gate | `check` |
+| `exec [handoff]` | reviewed, building (resumes), or draft if the user chooses it at the gate | `check` |
 | `check` | built | commit, or another `check` |
 | `status` | any | the next valid command |
 | `handoff` | draft, reviewed | `check` after the outside agent finishes |
@@ -69,19 +69,19 @@ For an out-of-order command, say what state the spec is in and which commands ar
 
 ## exec: build to spec (elephant)
 
-1. **Baseline.** Before the first edit, record `baseline: <git rev-parse HEAD>` in the front matter, and list any files that already had uncommitted changes under `baseline_dirty:`. Set `status: building`.
+1. **Baseline.** Before the first edit, record `baseline:` in the front matter: the output of `git stash create` if tracked files have uncommitted changes (a commit of that state; the working tree is untouched), otherwise `git rev-parse HEAD`. List untracked files that already exist under `baseline_untracked:`. Set `status: building`. When resuming from `building`, keep both fields and skip to step 2.
 2. **Build** the unchecked plan units in order. After each unit, run its check, then tick its box. Follow the rules in the `engineer` skill: ponytail style, tdd for bugs, small steps.
 3. **Scope** is the plan. No extra features, refactors or cleanups unless a unit names them.
 4. **Deviations.** If reality breaks a requirement or an acceptance check, stop and ask. Otherwise append `D<n> (deviation): <what, why>` and carry on. Never deviate silently.
 5. **Acceptance.** Run every acceptance check. Under each one in the spec, record `Result: pass|fail (<command>)`.
 6. **Gate.** Set `status: built`. Offer `check`. Stop.
 
-With `exec handoff`, elephant subagents do the building. Group the units into independent slices that share no files. Spawn one `wnstack:elephant` per slice, all in one message. Give each the goal, the absolute path to `engineer/SKILL.md`, the spec path and its unit ids. Add `isolation: "worktree"` when slices run in parallel. Merge their results, rerun every acceptance check yourself, then continue at step 6.
+With `exec handoff`, elephant subagents do the building. Group the units into independent slices that share no files. Spawn one `wnstack:elephant` per slice, all in one message. Give each the goal, the absolute path to `engineer/SKILL.md`, the spec path and its unit ids. Add `isolation: "worktree"` when slices run in parallel. Elephants never edit SPEC.md: you alone tick the units they report as passed and append their deviations as `D<n>`. Merge their results, rerun every acceptance check yourself, then continue at step 6.
 
 ## check: goldfish the diff
 
-1. **Input.** Collect `git diff <baseline>`, plus untracked files created since the baseline, minus the `baseline_dirty` files. If any input cannot be read, report incomplete coverage and stop.
-2. **Spawn** goldfish in one message: `conformance` (with `Also read:` set to the SPEC.md path) and `quality`. Run the sec-check pre-pass on the same diff. If it shows hits or code on the security surface, run **sec-check** in parallel.
+1. **Input.** Collect `git diff <baseline>`, plus untracked files not listed in `baseline_untracked`. Because the baseline includes any uncommitted work from before exec, only the build's changes show. List the `baseline_untracked` files as not reviewed in the report. If any input cannot be read, report incomplete coverage and stop.
+2. **Spawn** goldfish in one message: `conformance` (with `Also read:` set to the SPEC.md path) and `quality`. Run the sec-check pre-pass with scope `since <baseline>`, and drop its entries for `baseline_untracked` paths. If what is left shows hits or code on the security surface, run **sec-check** in parallel.
 3. **Triage** as in review. You build the FIX items, then run their checks. Write `check-<n>.md`.
 4. **Loop** with new goldfish until a round has no P0 or P1, for at most two rounds. Then ask.
 5. **Done.** When every acceptance check passes and no P0 or P1 remains, set `status: verified`. Report what was built, the evidence, any contested findings, and what was not checked. Offer to commit.

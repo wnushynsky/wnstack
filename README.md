@@ -50,7 +50,7 @@ Settings: `WNSTACK_SEC=off` silences both hooks, and `WNSTACK_SEC_COMMIT=off` si
 
 ```
 python3 -I tests/test_precheck.py
-python3 -I skills/sec-check/scripts/precheck.py diff [worktree|staged|branch|commit <sha>|range <a..b>]
+python3 -I skills/sec-check/scripts/precheck.py diff [worktree|staged|branch|commit <sha>|range <a..b>|since <rev>]
 claude plugin validate .
 ```
 

@@ -2,22 +2,23 @@
 # wnstack:ignore-file  (this file holds the patterns it scans for)
 """wnstack security pre-pass: regex leads on added lines. No network, no tokens.
 
-  precheck.py diff [worktree|staged|branch|commit <sha>|range <a..b>]
+  precheck.py diff [worktree|staged|branch|commit <sha>|range <a..b>|since <rev>]
   precheck.py hook-edit     PostToolUse on Edit|MultiEdit|Write|NotebookEdit (hook JSON on stdin)
   precheck.py hook-commit   PostToolUse on Bash after `git commit` (hook JSON on stdin)
 
 Env: WNSTACK_SEC=off silences both hooks; WNSTACK_SEC_COMMIT=off silences the commit note.
-A line containing `wnstack:ignore` is skipped. A file containing `wnstack:ignore-file` is skipped.
+A line containing `wnstack:ignore` is skipped. A file with `wnstack:ignore-file` in its first 5000 characters is skipped.
 Hits are leads for a reviewer, not findings.
 """
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
 
-PY = (".py",)
+PY = (".py", ".ipynb")
 JS = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte")
 YAML = (".yml", ".yaml")
 
@@ -122,17 +123,19 @@ def scan_lines(path, lines):
     for lineno, text in lines:
         if "wnstack:ignore" in text or len(text) > 2000:
             continue
+        # Every secret on the line is masked in `shown`, which is the only text any hit on this line prints.
+        shown, secret_rule = text, None
         for rule_id, rx, exts in SECRET_RULES:
             if exts and ext not in exts:
                 continue
-            m = rx.search(text)
-            if not m:
-                continue
-            if rule_id == "hardcoded-credential" and PLACEHOLDER.search(m.group("v")):
-                continue
-            snippet = redact(text, m.start("v"), m.end("v")).strip()
-            hits.append({"path": path, "line": lineno, "category": "secret", "rule": rule_id, "snippet": snippet})
-            break
+            for m in reversed(list(rx.finditer(shown))):
+                if rule_id == "hardcoded-credential" and PLACEHOLDER.search(m.group("v")):
+                    continue
+                shown = redact(shown, m.start("v"), m.end("v"))
+                secret_rule = secret_rule or rule_id
+        if secret_rule:
+            hits.append({"path": path, "line": lineno, "category": "secret", "rule": secret_rule,
+                         "snippet": shown.strip()})
         if skip_sinks:
             continue
         for category, rule_id, rx, exts in SINK_RULES:
@@ -140,7 +143,7 @@ def scan_lines(path, lines):
                 continue
             if rx.search(text):
                 hits.append({"path": path, "line": lineno, "category": category, "rule": rule_id,
-                             "snippet": text.strip()})
+                             "snippet": shown.strip()})
     return hits
 
 
@@ -199,6 +202,14 @@ def read_text(abspath):
     return data.decode("utf-8", errors="replace")
 
 
+def file_head(root, rev, path):
+    """Start of a file as the scope sees it. rev None: the working tree; "": the index; else a commit."""
+    if rev is None:
+        return (read_text(os.path.join(root, path)) or "")[:5000]
+    r = git(["show", f"{rev}:{path}"], root)
+    return r.stdout[:5000] if r.returncode == 0 else ""
+
+
 def default_branch(cwd):
     r = git(["symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"], cwd)
     if r.returncode == 0 and r.stdout.strip():
@@ -210,15 +221,16 @@ def default_branch(cwd):
 
 
 def resolve_scope(argv, cwd):
-    """Returns (description, shown diff command, git args for patch, git args for names, include untracked)."""
+    """Returns (description, shown diff command, git args for patch, git args for names, include untracked,
+    rev whose files the diff ends at: see file_head)."""
     kind = argv[0] if argv else "worktree"
     has_head = git(["rev-parse", "--verify", "-q", "HEAD"], cwd).returncode == 0
     if kind == "worktree":
         base = ["HEAD"] if has_head else ["--cached"]
         return ("worktree (uncommitted + untracked)", "git diff " + " ".join(base),
-                ["diff", *base], ["diff", "--name-only", *base], True)
+                ["diff", *base], ["diff", "--name-only", *base], True, None)
     if kind == "staged":
-        return ("staged", "git diff --cached", ["diff", "--cached"], ["diff", "--name-only", "--cached"], False)
+        return ("staged", "git diff --cached", ["diff", "--cached"], ["diff", "--name-only", "--cached"], False, "")
     if kind == "branch":
         target = default_branch(cwd)
         if not target:
@@ -227,15 +239,22 @@ def resolve_scope(argv, cwd):
         if not base:
             raise SystemExit(f"precheck: no merge base between HEAD and {target}")
         return (f"branch (since merge-base with {target})", f"git diff {base[:12]} HEAD",
-                ["diff", base, "HEAD"], ["diff", "--name-only", base, "HEAD"], False)
+                ["diff", base, "HEAD"], ["diff", "--name-only", base, "HEAD"], False, "HEAD")
     if kind == "commit" and len(argv) > 1:
         sha = argv[1]
-        return (f"commit {sha}", f"git show {sha}",
-                ["show", "--format=", sha], ["show", "--format=", "--name-only", sha], False)
+        # A merge's default combined diff (`diff --cc`) is not parsed; show it against its first parent.
+        show = ["show", "--format=", "-m", "--first-parent"]
+        return (f"commit {sha}", f"git show -m --first-parent {sha}",
+                [*show, sha], [*show, "--name-only", sha], False, sha)
     if kind == "range" and len(argv) > 1:
         rng = argv[1]
-        return (f"range {rng}", f"git diff {rng}", ["diff", rng], ["diff", "--name-only", rng], False)
-    raise SystemExit("usage: precheck.py diff [worktree|staged|branch|commit <sha>|range <a..b>]")
+        end = (rng.split("..", 1)[1].lstrip(".") or "HEAD") if ".." in rng else None
+        return (f"range {rng}", f"git diff {rng}", ["diff", rng], ["diff", "--name-only", rng], False, end)
+    if kind == "since" and len(argv) > 1:
+        rev = argv[1]
+        return (f"since {rev} (working tree + untracked)", f"git diff {rev}",
+                ["diff", rev], ["diff", "--name-only", rev], True, None)
+    raise SystemExit("usage: precheck.py diff [worktree|staged|branch|commit <sha>|range <a..b>|since <rev>]")
 
 
 def scan_scope(argv, cwd):
@@ -243,7 +262,7 @@ def scan_scope(argv, cwd):
     if top.returncode != 0:
         raise SystemExit("precheck: not inside a git repository")
     root = top.stdout.strip()
-    desc, shown, patch_args, name_args, untracked_too = resolve_scope(argv, root)
+    desc, shown, patch_args, name_args, untracked_too, end_rev = resolve_scope(argv, root)
     patch = git([*patch_args, "-U0", "--no-color", "--no-ext-diff"], root)
     if patch.returncode != 0:
         raise SystemExit("precheck: " + (patch.stderr.strip() or "git diff failed"))
@@ -263,9 +282,9 @@ def scan_scope(argv, cwd):
         if reason:
             surface.append((p, reason))
     for p, lines in sorted(added.items()):
-        if any("wnstack:ignore-file" in t for _, t in lines[:50]):
-            continue
-        hits.extend(scan_lines(p, lines))
+        found = scan_lines(p, lines)  # read the file head only when needed: one git call per file with hits
+        if found and "wnstack:ignore-file" not in file_head(root, None if p in untracked else end_rev, p):
+            hits.extend(found)
     return {
         "root": root, "scope": desc, "diff_command": shown, "changed": changed, "untracked": untracked,
         "added_lines": sum(len(v) for v in added.values()), "surface": surface, "hits": hits,
@@ -350,9 +369,18 @@ def cmd_hook_commit():
         return
     data = json.load(sys.stdin)
     command = (data.get("tool_input") or {}).get("command") or ""
-    if not re.search(r"\bgit\b[^|;&\n]*\bcommit\b", command):
+    # Only global options may sit between `git` and `commit`, so `git merge --no-commit` does not count.
+    m = re.search(r"""\bgit((?:\s+(?:-[Cc]\s+(?:"[^"]*"|'[^']*'|\S+)|--?[\w-]+(?:=\S+)?))*)\s+commit(?=\s|$)""", command)
+    if not m:
         return
     cwd = data.get("cwd") or os.getcwd()
+    try:
+        opts = shlex.split(m.group(1))
+    except ValueError:
+        opts = []
+    for flag, value in zip(opts, opts[1:]):
+        if flag == "-C":  # git -C <path> commit: the commit lands in that repo
+            cwd = os.path.join(cwd, os.path.expanduser(value))
     stamp = git(["log", "-1", "--format=%ct"], cwd)
     if stamp.returncode != 0 or time.time() - int(stamp.stdout.strip() or 0) > 120:
         return  # the commit failed, or HEAD is not the commit this call made
