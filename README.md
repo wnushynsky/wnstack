@@ -54,4 +54,6 @@ python3 -I skills/sec-check/scripts/precheck.py diff [worktree|staged|branch|com
 claude plugin validate .
 ```
 
+Releases: don't bump `.claude-plugin/plugin.json` by hand. release-please keeps an open release PR that sets the version from the Conventional Commit types (`fix` gives a patch, `feat` a minor, `!` a major; below 1.0, `!` gives a minor) and updates `CHANGELOG.md`. Merge it to tag and publish the release.
+
 See [NOTICE.md](NOTICE.md) for credits.
