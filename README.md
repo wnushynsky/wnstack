@@ -8,6 +8,19 @@ An opinionated engineering stack for Claude Code, inspired by poteto's [pstack](
 
 It pairs with [ponytail](https://github.com/DietrichGebert/ponytail), which the `engineer` skill uses as its default coding style when it is installed. Install ponytail separately, from its own marketplace.
 
+## Install
+
+In a Claude Code session:
+
+```
+/plugin marketplace add wnushynsky/wnstack
+/plugin install wnstack@wnstack
+```
+
+From a shell, use `claude plugin marketplace add wnushynsky/wnstack` and `claude plugin install wnstack@wnstack`.
+
+Updates arrive with each [release](https://github.com/wnushynsky/wnstack/releases). Auto-update is off by default for third-party marketplaces. Turn it on for wnstack under **Marketplaces** in `/plugin`, or run `/plugin marketplace update wnstack` to update by hand. To pin a release, add the marketplace with its tag: `wnushynsky/wnstack#v<version>`.
+
 ## Skills
 
 | Skill | What it does |
