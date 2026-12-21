@@ -1,0 +1,16 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "wnstack",
+  "description": "wnstack: principles as skills, spec-driven development and a light per-change security check.",
+  "owner": {
+    "name": "wnu"
+  },
+  "plugins": [
+    {
+      "name": "wnstack",
+      "source": "./",
+      "description": "Principles as skills, spec-driven development (elephant builds, goldfish reviews), and a per-change security check.",
+      "category": "development"
+    }
+  ]
+}

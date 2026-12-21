@@ -1,0 +1,26 @@
+{
+  "description": "wnstack: a free regex security pre-pass on every edit, a sec-check nudge after commits that touch the security surface, and opt-in engineer mode at session start (WNSTACK_AUTO=1). Silence the security hooks with WNSTACK_SEC=off, or only the commit nudge with WNSTACK_SEC_COMMIT=off.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh\"", "timeout": 5 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/sec-check/scripts/precheck.py\" hook-edit 2>/dev/null || true", "timeout": 10 }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/sec-check/scripts/precheck.py\" hook-commit 2>/dev/null || true", "if": "Bash(git *)", "timeout": 20 }
+        ]
+      }
+    ]
+  }
+}

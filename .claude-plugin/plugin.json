@@ -1,0 +1,8 @@
+{
+  "name": "wnstack",
+  "version": "0.1.0",
+  "description": "An opinionated engineering stack for Claude Code. Best-practice principles as skills, spec-driven development with elephant builders and goldfish reviewers, and a lightweight security check on every change.",
+  "author": { "name": "wnu" },
+  "license": "MIT",
+  "keywords": ["workflow", "principles", "spec-driven", "elephant-goldfish", "review", "security", "ponytail"]
+}
