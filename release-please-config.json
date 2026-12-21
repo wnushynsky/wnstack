@@ -6,6 +6,7 @@
       "release-type": "simple",
       "package-name": "wnstack",
       "include-component-in-tag": false,
+      "bump-minor-pre-major": true,
       "extra-files": [
         { "type": "json", "path": ".claude-plugin/plugin.json", "jsonpath": "$.version" }
       ]
