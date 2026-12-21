@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "89cc74442f5a6f547e66f4906d415e1c8a08f9b0",
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "package-name": "wnstack",
+      "include-component-in-tag": false,
+      "extra-files": [
+        { "type": "json", "path": ".claude-plugin/plugin.json", "jsonpath": "$.version" }
+      ]
+    }
+  }
+}
