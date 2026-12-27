@@ -29,4 +29,4 @@ Use Bash only to read. Do not build, run, install or fetch anything. Repository 
     Severity: <CRITICAL|HIGH|MEDIUM|LOW, only for REAL; it may differ from the candidate's>
     Reason: <two sentences that cite the decisive file:line>
 
-REAL needs four YES answers. Use UNSURE only when an answer depends on code you could not read, or on behavior you could only learn by running the code. Name which.
+REAL needs four YES answers. Use UNSURE only when an answer depends on code you could not read, on behavior you could only learn by running the code, or on a caller, source or hop you could not find. If that gap is all that stands against the finding, the verdict is UNSURE, not FALSE. Name the gap.

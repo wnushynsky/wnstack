@@ -49,7 +49,7 @@ Leave out the conversation and any claim that the code is safe. If the diff is o
 
 With `quick`, skip this step and mark every candidate rated MEDIUM or higher unconfirmed. Otherwise, spawn one `wnstack:sec-skeptic` for each candidate rated MEDIUM or higher, all in the same message. Give each the repository root, the diff command, and that one candidate verbatim.
 
-- Drop candidates the skeptic rules FALSE, unless the only reason is a caller, source or hop nobody could confirm. Keep those, marked unconfirmed.
+- Drop candidates the skeptic rules FALSE.
 - Keep UNSURE candidates, marked unconfirmed.
 - LOW-severity candidates get no skeptic, whatever their confidence. Report them as notes.
 
@@ -61,7 +61,7 @@ With `quick`, skip this step and mark every candidate rated MEDIUM or higher unc
        Exploit: <one sentence>
        Fix: <smallest fix>
 
-For an unconfirmed finding or a note, write `/ confidence <C>` after the severity, and name any caller, source or hop the scout could not confirm.
+For an unconfirmed finding or a note, write `/ confidence <C>` after the severity, and name any caller, source or hop the scout or skeptic could not confirm.
 
 If there are no findings and no notes, write one line saying what was checked: the files, the surface, and the agents that ran. Offer to fix confirmed findings. If a `quick` run has unconfirmed findings, offer a full `sec-check`. A fix follows the normal flow: the smallest change, a regression test if it is cheap, then `sec-check quick` on the fix.
 

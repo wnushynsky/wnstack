@@ -64,7 +64,7 @@ For an out-of-order command, say what state the spec is in and which commands ar
    - ASK: add it to Open questions and ask the human.
 
    Write `review-<n>.md` with the raw findings first, then your verdict on each.
-4. **Loop.** After the FIX edits, run a new round with new goldfish. Never reuse a goldfish. Stop when a round has no P0 or P1, or after three rounds. At three, show what is left and ask.
+4. **Loop.** After the FIX edits, run a new round with new goldfish. Never reuse a goldfish. Stop when a round has no P0 or P1 marked FIX or ASK, or after three rounds. At three, show what is left and ask.
 5. **Gate.** Set `status: reviewed`. Show the review file paths, a summary of the changes, and any open questions. Wait for the human to say `exec`. Stop.
 
 ## exec: build to spec (elephant)
@@ -83,7 +83,7 @@ With `exec handoff`, elephant subagents do the building. Group the units into in
 1. **Input.** Collect `git diff <baseline>`, plus untracked files not listed in `baseline_untracked`. Because the baseline includes any uncommitted work from before exec, only the build's changes show. List the `baseline_untracked` files as not reviewed in the report. If any input cannot be read, report incomplete coverage and stop.
 2. **Spawn** goldfish in one message: `conformance` (with `Also read:` set to the SPEC.md path) and `quality`. Run the sec-check pre-pass with scope `since <baseline>`, and drop its entries for `baseline_untracked` paths. If what is left shows hits or code on the security surface, run **sec-check** in parallel.
 3. **Triage** as in review. You build the FIX items, then run their checks. Write `check-<n>.md`.
-4. **Loop** with new goldfish until a round has no P0 or P1, for at most two rounds. Then ask.
+4. **Loop** with new goldfish until a round has no P0 or P1 marked FIX or ASK, for at most two rounds. Then ask.
 5. **Done.** When every acceptance check passes and no P0 or P1 remains, set `status: verified`. Report what was built, the evidence, any contested findings, and what was not checked. Offer to commit.
 
 ## status
