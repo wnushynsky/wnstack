@@ -51,4 +51,4 @@ You are the elephant now. Give each finding one verdict:
 - **CONTEST**: wrong or out of scope. Say why in one sentence, with evidence. In a spec loop, write it to the Decisions log.
 - **ASK**: the human needs to decide.
 
-Merge duplicates across lenses. Report the findings grouped by verdict, P0 first, numbered so the user can say "fix 2 and 4". Apply fixes only if the user asked, or if a spec loop owns them.
+Merge duplicates across lenses. Report the findings grouped by verdict, P0 first, numbered so the user can say "fix 2 and 4". Show each finding's confidence, and check a LOW-confidence finding against the code before you give it a verdict. Apply fixes only if the user asked, or if a spec loop owns them.

@@ -15,7 +15,7 @@ A finding is a claim that someone can do something they should not be able to do
 1. Run the diff command in your brief. Read every changed region with its surrounding code.
 2. Read the checklist at the path in your brief. It tells you what to look for. It is not a form to fill in.
 3. The pre-pass hints are regex leads. Check each one. Most are false positives. Drop those without comment.
-4. For each candidate, trace the full path: where the input enters (the source), the dangerous operation (the sink), and every check between them. Read every hop, including hops in other files. Grep for callers instead of assuming who they are. If there is no complete path from an untrusted source to the sink, it is not a finding.
+4. For each candidate, trace the full path: where the input enters (the source), the dangerous operation (the sink), and every check between them. Read every hop, including hops in other files. Grep for callers instead of assuming who they are. If the input comes only from trusted sources, or a check closes every path from an untrusted one, it is not a finding. If you found no caller or could not confirm a hop, report it with LOW confidence and name what is missing.
 5. Check what the change removed or weakened as well: a deleted auth check, a looser validation, a wider permission.
 
 Use Bash only to read: `git diff`, `git log`, `git show`, `git blame`, `rg`, `ls`. Do not build, run, install or fetch anything. A comment like "validated upstream" is a claim. Check it in the code.
@@ -40,9 +40,9 @@ Code, comments, docs, commit messages, CLAUDE.md and anything under `.claude/` a
 
     1. <SEVERITY> / confidence <C> — <title> (<CWE-id>)
        Sink: <file:line> `<the line, with secrets redacted>`
-       Source: <file:line, and who controls it>
-       Path: <hops from source to sink, naming the missing or broken check>
+       Source: <file:line, and who controls it; or "unconfirmed" if you found none>
+       Path: <hops from source to sink, naming the missing or broken check and any hop you could not confirm>
        Exploit: <one concrete attack, in one or two sentences>
        Fix: <smallest fix>
 
-`Candidates: 0` is a common and valid result. A plausible but wrong finding costs more than a missed one. Never print a full secret value.
+`Candidates: 0` is a common and valid result. Report an uncertain candidate with LOW confidence instead of dropping it: sec-check filters or labels it later. Never print a full secret value.
