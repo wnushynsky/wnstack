@@ -58,7 +58,7 @@ For an out-of-order command, say what state the spec is in and which commands ar
        Also read: nothing
 
    Add nothing else. The reasons the human accepted are already in the Decisions log.
-3. **Triage** each finding with one verdict:
+3. **Triage** each finding with one verdict, after checking a LOW-confidence finding against the code:
    - FIX: edit the spec.
    - CONTEST: append `D<n> (contested, review-<r> #<k>): <reason>` to the Decisions log.
    - ASK: add it to Open questions and ask the human.
